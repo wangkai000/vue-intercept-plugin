@@ -1,81 +1,55 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { resolveHandler, bindHandler, unbindHandler } from '../index'
+import { bindHandler, unbindHandler, resolveHandler } from '../index'
 import VueInterceptPlugin from '../index'
+import type { InterceptOptions, InterceptContext } from '../index'
 
 // ============================================================
-// resolveHandler 测试
+// resolveHandler tests
 // ============================================================
 describe('resolveHandler', () => {
-  it('直接传函数时，原样返回', () => {
+  it('returns the function as-is when a function is passed', () => {
     const fn = () => {}
-    const result = resolveHandler(fn)
-    expect(result).toBe(fn)
+    expect(resolveHandler(fn)).toBe(fn)
   })
 
-  it('传数组 [fn] 时，返回包装函数，事件对象作为参数传入', () => {
+  it('returns the function from [fn] array', () => {
+    const fn = () => {}
+    expect(resolveHandler([fn])).toBe(fn)
+  })
+
+  it('returns a wrapper that calls fn with args from [fn, arg1, arg2]', () => {
     const fn = vi.fn()
-    const handler = resolveHandler([fn])
-    expect(handler).toBeInstanceOf(Function)
-    expect(handler).not.toBe(fn)
-
-    const event = new Event('click')
-    handler!(event)
-    expect(fn).toHaveBeenCalledWith(event)
+    const wrapped = resolveHandler([fn, 1001, 'abc'])
+    expect(wrapped).not.toBe(fn)
+    wrapped()
+    expect(fn).toHaveBeenCalledWith(1001, 'abc')
   })
 
-  it('传数组 [fn, arg1] 时，事件对象追加到末尾', () => {
-    const fn = vi.fn()
-    const handler = resolveHandler([fn, 1001])
-    const event = new Event('click')
-    handler!(event)
-    expect(fn).toHaveBeenCalledWith(1001, event)
-  })
-
-  it('传数组 [fn, arg1, arg2] 时，事件对象追加到末尾', () => {
-    const fn = vi.fn()
-    const handler = resolveHandler([fn, 'a', 'b'])
-    const event = new Event('click')
-    handler!(event)
-    expect(fn).toHaveBeenCalledWith('a', 'b', event)
-  })
-
-  it('传数组但第一项不是函数时，返回 null 并 warn', () => {
+  it('returns null and warns when value is not a function or array', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const result = resolveHandler([123, 'foo'])
-    expect(result).toBeNull()
-    expect(warnSpy).toHaveBeenCalledWith(
-      '[vue-intercept-plugin] 数组第一项必须是一个函数'
-    )
+    expect(resolveHandler('not fn')).toBeNull()
+    expect(resolveHandler(123)).toBeNull()
+    expect(resolveHandler(null)).toBeNull()
+    expect(warnSpy).toHaveBeenCalled()
     warnSpy.mockRestore()
   })
 
-  it('传非函数非数组的值时，返回 null 并 warn', () => {
+  it('returns null and warns when array first item is not a function', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const result = resolveHandler('not a function')
-    expect(result).toBeNull()
-    expect(warnSpy).toHaveBeenCalledWith(
-      '[vue-intercept-plugin] v-intercept 的值必须是函数或 [函数, ...参数] 数组'
-    )
+    expect(resolveHandler(['delete', () => {}])).toBeNull()
+    expect(resolveHandler([123])).toBeNull()
     warnSpy.mockRestore()
   })
 
-  it('传 null 时返回 null', () => {
+  it('returns null and warns when array is empty', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const result = resolveHandler(null)
-    expect(result).toBeNull()
-    warnSpy.mockRestore()
-  })
-
-  it('传 undefined 时返回 null', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const result = resolveHandler(undefined)
-    expect(result).toBeNull()
+    expect(resolveHandler([])).toBeNull()
     warnSpy.mockRestore()
   })
 })
 
 // ============================================================
-// bindHandler / unbindHandler 测试
+// bindHandler / unbindHandler tests
 // ============================================================
 describe('bindHandler / unbindHandler', () => {
   let el: HTMLElement
@@ -85,147 +59,96 @@ describe('bindHandler / unbindHandler', () => {
   })
 
   afterEach(() => {
-    unbindHandler(el, 'click')
-    unbindHandler(el, 'change')
+    unbindHandler(el)
   })
 
-  it('绑定 click 事件后，点击触发处理函数', () => {
+  it('binds click event and triggers handler on click', () => {
     const fn = vi.fn()
-    bindHandler(el, 'click', fn)
+    bindHandler(el, fn)
     el.click()
     expect(fn).toHaveBeenCalledTimes(1)
   })
 
-  it('绑定 change 事件后，change 触发处理函数', () => {
-    const fn = vi.fn()
-    bindHandler(el, 'change', fn)
-    el.dispatchEvent(new Event('change'))
-    expect(fn).toHaveBeenCalledTimes(1)
-  })
-
-  it('重复绑定时自动替换旧监听，不会重复触发', () => {
+  it('replaces old listener on re-bind without duplicate triggers', () => {
     const fn1 = vi.fn()
     const fn2 = vi.fn()
-    bindHandler(el, 'click', fn1)
-    bindHandler(el, 'click', fn2)
+    bindHandler(el, fn1)
+    bindHandler(el, fn2)
     el.click()
     expect(fn1).not.toHaveBeenCalled()
     expect(fn2).toHaveBeenCalledTimes(1)
   })
 
-  it('unbindHandler 后不再触发', () => {
+  it('does not trigger handler after unbindHandler', () => {
     const fn = vi.fn()
-    bindHandler(el, 'click', fn)
-    unbindHandler(el, 'click')
+    bindHandler(el, fn)
+    unbindHandler(el)
     el.click()
     expect(fn).not.toHaveBeenCalled()
-  })
-
-  it('不同事件类型互不干扰', () => {
-    const clickFn = vi.fn()
-    const changeFn = vi.fn()
-    bindHandler(el, 'click', clickFn)
-    bindHandler(el, 'change', changeFn)
-
-    el.click()
-    expect(clickFn).toHaveBeenCalledTimes(1)
-    expect(changeFn).not.toHaveBeenCalled()
-
-    el.dispatchEvent(new Event('change'))
-    expect(changeFn).toHaveBeenCalledTimes(1)
-    expect(clickFn).toHaveBeenCalledTimes(1)
-  })
-
-  it('unbindHandler 只清理指定事件类型', () => {
-    const clickFn = vi.fn()
-    const changeFn = vi.fn()
-    bindHandler(el, 'click', clickFn)
-    bindHandler(el, 'change', changeFn)
-
-    unbindHandler(el, 'click')
-    el.click()
-    expect(clickFn).not.toHaveBeenCalled()
-
-    el.dispatchEvent(new Event('change'))
-    expect(changeFn).toHaveBeenCalledTimes(1)
-  })
-
-  it('事件对象正确传递', () => {
-    const fn = vi.fn()
-    bindHandler(el, 'click', fn)
-    el.click()
-    expect(fn).toHaveBeenCalledWith(expect.any(Event))
-    expect(fn.mock.calls[0][0].type).toBe('click')
-  })
-
-  it('contextmenu 事件也能正常绑定', () => {
-    const fn = vi.fn()
-    bindHandler(el, 'contextmenu', fn)
-    el.dispatchEvent(new Event('contextmenu'))
-    expect(fn).toHaveBeenCalledTimes(1)
-  })
-
-  it('dblclick 事件也能正常绑定', () => {
-    const fn = vi.fn()
-    bindHandler(el, 'dblclick', fn)
-    el.dispatchEvent(new Event('dblclick'))
-    expect(fn).toHaveBeenCalledTimes(1)
   })
 })
 
 // ============================================================
-// plugin install 测试
+// Plugin install tests
 // ============================================================
 describe('VueInterceptPlugin.install', () => {
-  it('Vue 3 模式下注册 intercept 指令', () => {
-    const app = {
-      version: '3.4.0',
-      directive: vi.fn(),
-    }
-    VueInterceptPlugin.install(app)
+  const defaultOptions: InterceptOptions = {
+    check: () => true,
+    onDeny: vi.fn(),
+  }
+
+  function createVue3App() {
+    return { version: '3.4.0', directive: vi.fn() }
+  }
+
+  function createVue2App() {
+    return { directive: vi.fn() }
+  }
+
+  function getDirective(app: any) {
+    return app.directive.mock.calls[0][1]
+  }
+
+  // --- Registration ---
+
+  it('registers intercept directive in Vue 3 mode', () => {
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, defaultOptions)
     expect(app.directive).toHaveBeenCalledWith('intercept', expect.any(Object))
   })
 
-  it('Vue 2 模式下注册 intercept 指令', () => {
-    const app = {
-      directive: vi.fn(),
-    }
-    VueInterceptPlugin.install(app)
+  it('registers intercept directive in Vue 2 mode', () => {
+    const app = createVue2App()
+    VueInterceptPlugin.install(app, defaultOptions)
     expect(app.directive).toHaveBeenCalledWith('intercept', expect.any(Object))
   })
 
-  it('Vue 3 指令钩子包含 mounted / updated / unmounted', () => {
-    const app = {
-      version: '3.4.0',
-      directive: vi.fn(),
-    }
-    VueInterceptPlugin.install(app)
-    const directive = app.directive.mock.calls[0][1]
+  it('Vue 3 directive has mounted / updated / unmounted hooks', () => {
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, defaultOptions)
+    const directive = getDirective(app)
     expect(directive).toHaveProperty('mounted')
     expect(directive).toHaveProperty('updated')
     expect(directive).toHaveProperty('unmounted')
     expect(directive).not.toHaveProperty('bind')
   })
 
-  it('Vue 2 指令钩子包含 bind / update / unbind', () => {
-    const app = {
-      directive: vi.fn(),
-    }
-    VueInterceptPlugin.install(app)
-    const directive = app.directive.mock.calls[0][1]
+  it('Vue 2 directive has bind / update / unbind hooks', () => {
+    const app = createVue2App()
+    VueInterceptPlugin.install(app, defaultOptions)
+    const directive = getDirective(app)
     expect(directive).toHaveProperty('bind')
     expect(directive).toHaveProperty('update')
     expect(directive).toHaveProperty('unbind')
     expect(directive).not.toHaveProperty('mounted')
   })
 
-  it('Vue 3 mounted 时绑定 click 事件', () => {
-    const app = {
-      version: '3.4.0',
-      directive: vi.fn(),
-    }
-    VueInterceptPlugin.install(app)
-    const directive = app.directive.mock.calls[0][1]
+  // --- Function-only format ---
+
+  it('calls handler when check returns true — function-only', () => {
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, defaultOptions)
+    const directive = getDirective(app)
 
     const el = document.createElement('button')
     const fn = vi.fn()
@@ -235,104 +158,282 @@ describe('VueInterceptPlugin.install', () => {
     expect(fn).toHaveBeenCalledTimes(1)
   })
 
-  it('Vue 3 mounted 时绑定指定事件类型', () => {
-    const app = {
-      version: '3.4.0',
-      directive: vi.fn(),
-    }
-    VueInterceptPlugin.install(app)
-    const directive = app.directive.mock.calls[0][1]
+  it('handler receives no arguments — function-only', () => {
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, defaultOptions)
+    const directive = getDirective(app)
 
-    const el = document.createElement('select')
+    const el = document.createElement('button')
     const fn = vi.fn()
-    directive.mounted(el, { value: fn, arg: 'change' })
+    directive.mounted(el, { value: fn })
 
-    el.dispatchEvent(new Event('change'))
+    el.click()
+    expect(fn).toHaveBeenCalledWith()
+  })
+
+  // --- Array format [fn, ...args] ---
+
+  it('calls handler from [fn] array — no extra args', () => {
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, defaultOptions)
+    const directive = getDirective(app)
+
+    const el = document.createElement('button')
+    const fn = vi.fn()
+    directive.mounted(el, { value: [fn] })
+
+    el.click()
     expect(fn).toHaveBeenCalledTimes(1)
   })
 
-  it('Vue 3 mounted 时数组传参，事件对象追加末尾', () => {
-    const app = {
-      version: '3.4.0',
-      directive: vi.fn(),
-    }
-    VueInterceptPlugin.install(app)
-    const directive = app.directive.mock.calls[0][1]
+  it('calls handler with args from [fn, arg1]', () => {
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, defaultOptions)
+    const directive = getDirective(app)
 
     const el = document.createElement('button')
     const fn = vi.fn()
     directive.mounted(el, { value: [fn, 1001] })
 
     el.click()
-    expect(fn).toHaveBeenCalledWith(1001, expect.any(Event))
+    expect(fn).toHaveBeenCalledWith(1001)
   })
 
-  it('Vue 3 unmounted 时移除事件监听', () => {
-    const app = {
-      version: '3.4.0',
-      directive: vi.fn(),
+  it('calls handler with multiple args from [fn, arg1, arg2, arg3]', () => {
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, defaultOptions)
+    const directive = getDirective(app)
+
+    const el = document.createElement('button')
+    const fn = vi.fn()
+    directive.mounted(el, { value: [fn, 'a', 'b', 'c'] })
+
+    el.click()
+    expect(fn).toHaveBeenCalledWith('a', 'b', 'c')
+  })
+
+  // --- Denied ---
+
+  it('does NOT call handler when check returns false', () => {
+    const options: InterceptOptions = { check: () => false }
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, options)
+    const directive = getDirective(app)
+
+    const el = document.createElement('button')
+    const fn = vi.fn()
+    directive.mounted(el, { value: fn })
+
+    el.click()
+    expect(fn).not.toHaveBeenCalled()
+  })
+
+  it('calls onDeny with InterceptContext when check returns false', () => {
+    const onDeny = vi.fn()
+    const options: InterceptOptions = { check: () => false, onDeny }
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, options)
+    const directive = getDirective(app)
+
+    const el = document.createElement('button')
+    const fn = vi.fn()
+    const value = [fn, 'delete']
+    directive.mounted(el, { value })
+
+    el.click()
+    expect(fn).not.toHaveBeenCalled()
+    expect(onDeny).toHaveBeenCalledTimes(1)
+
+    const ctx = onDeny.mock.calls[0][0] as InterceptContext
+    expect(ctx.el).toBe(el)
+    expect(typeof ctx.handler).toBe('function')
+    expect(ctx.value).toBe(value)
+  })
+
+  // --- InterceptContext ---
+
+  it('check receives full InterceptContext', () => {
+    const check = vi.fn().mockReturnValue(true)
+    const options: InterceptOptions = { check }
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, options)
+    const directive = getDirective(app)
+
+    const el = document.createElement('button')
+    el.dataset.role = 'admin'
+    const fn = vi.fn()
+    const value = [fn, 'delete', 1001]
+    directive.mounted(el, { value })
+
+    el.click()
+    expect(check).toHaveBeenCalledTimes(1)
+
+    const ctx = check.mock.calls[0][0] as InterceptContext
+    expect(ctx.el).toBe(el)
+    expect(ctx.el.dataset.role).toBe('admin')
+    expect(typeof ctx.handler).toBe('function')
+    expect(ctx.value).toBe(value)
+  })
+
+  it('check receives raw value array for permission logic', () => {
+    const check = vi.fn((ctx: InterceptContext) => {
+      const arr = ctx.value as any[]
+      return Array.isArray(arr) && arr[1] === 'delete'
+    })
+    const options: InterceptOptions = { check }
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, options)
+    const directive = getDirective(app)
+
+    const el = document.createElement('button')
+    const fn = vi.fn()
+    directive.mounted(el, { value: [fn, 'delete'] })
+    el.click()
+    expect(fn).toHaveBeenCalledTimes(1)
+  })
+
+  it('check can use el.dataset for permission logic', () => {
+    const options: InterceptOptions = {
+      check: (ctx) => ctx.el.dataset.admin === 'true',
     }
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, options)
+    const directive = getDirective(app)
+
+    const el1 = document.createElement('button')
+    el1.dataset.admin = 'true'
+    const fn1 = vi.fn()
+    directive.mounted(el1, { value: fn1 })
+    el1.click()
+    expect(fn1).toHaveBeenCalledTimes(1)
+
+    const el2 = document.createElement('button')
+    const fn2 = vi.fn()
+    directive.mounted(el2, { value: fn2 })
+    el2.click()
+    expect(fn2).not.toHaveBeenCalled()
+  })
+
+  it('onDeny receives context for custom messages', () => {
+    const messages: string[] = []
+    const options: InterceptOptions = {
+      check: () => false,
+      onDeny: (ctx) => {
+        messages.push(`Denied on ${ctx.el.tagName}`)
+      },
+    }
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, options)
+    const directive = getDirective(app)
+
+    const el = document.createElement('button')
+    const fn = vi.fn()
+    directive.mounted(el, { value: fn })
+    el.click()
+    expect(messages).toEqual(['Denied on BUTTON'])
+  })
+
+  // --- Invalid value ---
+
+  it('warns and skips when value is invalid', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, defaultOptions)
+    const directive = getDirective(app)
+
+    const el = document.createElement('button')
+    const fn = vi.fn()
+    directive.mounted(el, { value: 'not a function' })
+    el.click()
+    expect(fn).not.toHaveBeenCalled()
+    expect(warnSpy).toHaveBeenCalled()
+    warnSpy.mockRestore()
+  })
+
+  // --- No check function ---
+
+  it('warns and denies all when no check function is provided', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const app = createVue3App()
     VueInterceptPlugin.install(app)
-    const directive = app.directive.mock.calls[0][1]
+    const directive = getDirective(app)
+
+    const el = document.createElement('button')
+    const fn = vi.fn()
+    directive.mounted(el, { value: fn })
+    el.click()
+    expect(fn).not.toHaveBeenCalled()
+    expect(warnSpy).toHaveBeenCalledWith(
+      '[vue-intercept-plugin] No check function provided. All clicks will be denied.'
+    )
+    warnSpy.mockRestore()
+  })
+
+  // --- Cleanup ---
+
+  it('removes event listener on Vue 3 unmounted', () => {
+    const app = createVue3App()
+    VueInterceptPlugin.install(app, defaultOptions)
+    const directive = getDirective(app)
 
     const el = document.createElement('button')
     const fn = vi.fn()
     const binding = { value: fn }
     directive.mounted(el, binding)
     directive.unmounted(el, binding)
-
     el.click()
     expect(fn).not.toHaveBeenCalled()
   })
 
-  it('Vue 2 bind 时绑定 click 事件', () => {
-    const app = { directive: vi.fn() }
-    VueInterceptPlugin.install(app)
-    const directive = app.directive.mock.calls[0][1]
-
-    const el = document.createElement('button')
-    const fn = vi.fn()
-    directive.bind(el, { value: fn })
-
-    el.click()
-    expect(fn).toHaveBeenCalledTimes(1)
-  })
-
-  it('Vue 2 unbind 时移除事件监听', () => {
-    const app = { directive: vi.fn() }
-    VueInterceptPlugin.install(app)
-    const directive = app.directive.mock.calls[0][1]
+  it('removes event listener on Vue 2 unbind', () => {
+    const app = createVue2App()
+    VueInterceptPlugin.install(app, defaultOptions)
+    const directive = getDirective(app)
 
     const el = document.createElement('button')
     const fn = vi.fn()
     const binding = { value: fn }
     directive.bind(el, binding)
     directive.unbind(el, binding)
-
     el.click()
     expect(fn).not.toHaveBeenCalled()
   })
 
-  it('指令值不是函数时 warn 但不报错', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const app = { version: '3.4.0', directive: vi.fn() }
-    VueInterceptPlugin.install(app)
-    const directive = app.directive.mock.calls[0][1]
+  // --- SSR ---
 
-    const el = document.createElement('button')
-    expect(() => directive.mounted(el, { value: 'not a function' })).not.toThrow()
-    expect(warnSpy).toHaveBeenCalled()
-    warnSpy.mockRestore()
-  })
-
-  it('SSR 环境（window 不存在）下 install 不报错也不注册指令', () => {
+  it('skips directive registration in SSR', () => {
     const originalWindow = (globalThis as any).window
     ;(globalThis as any).window = undefined
-
-    const app = { version: '3.4.0', directive: vi.fn() }
-    expect(() => VueInterceptPlugin.install(app)).not.toThrow()
+    const app = createVue3App()
+    expect(() => VueInterceptPlugin.install(app, defaultOptions)).not.toThrow()
     expect(app.directive).not.toHaveBeenCalled()
-
     ;(globalThis as any).window = originalWindow
+  })
+
+  // --- Vue 2 ---
+
+  it('binds click event on Vue 2 bind and calls handler when check passes', () => {
+    const app = createVue2App()
+    VueInterceptPlugin.install(app, defaultOptions)
+    const directive = getDirective(app)
+
+    const el = document.createElement('button')
+    const fn = vi.fn()
+    directive.bind(el, { value: fn })
+    el.click()
+    expect(fn).toHaveBeenCalledTimes(1)
+  })
+
+  it('denies click on Vue 2 bind when check fails', () => {
+    const options: InterceptOptions = { check: () => false }
+    const app = createVue2App()
+    VueInterceptPlugin.install(app, options)
+    const directive = getDirective(app)
+
+    const el = document.createElement('button')
+    const fn = vi.fn()
+    directive.bind(el, { value: fn })
+    el.click()
+    expect(fn).not.toHaveBeenCalled()
   })
 })

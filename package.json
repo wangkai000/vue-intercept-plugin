@@ -1,9 +1,10 @@
 {
   "name": "vue-intercept-plugin",
-  "version": "1.0.0",
-  "description": "v-intercept 自定义指令，纯点击拦截，兼容 Vue 2 & Vue 3。",
+  "version": "1.2.0",
+  "description": "A Vue plugin providing v-intercept directive — permission-aware DOM event interception. Register a global check function, tag elements with v-intercept:permission, and the directive handles allow/deny automatically. Compatible with Vue 2 & Vue 3.",
   "main": "dist/vue-intercept-plugin.cjs.js",
   "module": "dist/vue-intercept-plugin.esm.js",
+  "types": "dist/index.d.ts",
   "files": [
     "dist"
   ],
@@ -32,10 +33,10 @@
     "@rollup/plugin-commonjs": "^25.0.0",
     "@rollup/plugin-node-resolve": "^15.0.0",
     "@rollup/plugin-typescript": "^11.0.0",
-    "jsdom": "^29.1.1",
+    "jsdom": "^25.0.1",
     "rollup": "^4.0.0",
     "tslib": "^2.6.0",
     "typescript": "^5.3.0",
-    "vitest": "^4.1.6"
+    "vitest": "^1.6.0"
   }
 }

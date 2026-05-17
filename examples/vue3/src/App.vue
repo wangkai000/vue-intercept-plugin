@@ -3,7 +3,7 @@
     <h1>Vue 3 — v-intercept 指令示例</h1>
 
     <p class="desc">
-      默认 click &nbsp;|&nbsp; 通过 :xxx 指定其他事件 &nbsp;|&nbsp; 数组传参
+      直接传函数 &nbsp;|&nbsp; 数组传参
     </p>
 
     <el-alert
@@ -14,23 +14,17 @@
       style="margin-bottom: 20px"
     />
 
-    <h3>click（默认）</h3>
+    <h3>直接传函数</h3>
     <el-button v-intercept="handleDelete" type="danger">删除</el-button>
+    <el-button v-intercept="handleBatchDelete" type="primary">批量删除</el-button>
+
+    <h3>数组传参<br /><small style="color:#999">v-intercept="[fn, arg1, arg2, ...]"</small></h3>
     <el-button v-intercept="[handleDeleteById, 1001]" type="warning">
       删除订单 #1001
     </el-button>
-
-    <h3>change 事件（带参数，事件对象自动追加末尾）</h3>
-    <select v-intercept:change="[handleChange, '下拉框A']" class="native-select">
-      <option value="">请选择</option>
-      <option value="1">选项一</option>
-      <option value="2">选项二</option>
-    </select>
-
-    <h3>contextmenu 事件（右键）</h3>
-    <div v-intercept:contextmenu="handleContextMenu" class="context-box">
-      在此区域右键
-    </div>
+    <el-button v-intercept="[handleDeleteById, 1002, '加急']" type="warning">
+      删除订单 #1002（加急）
+    </el-button>
 
     <h3>原生 button</h3>
     <button v-intercept="handleDelete" class="native-btn">原生删除</button>
@@ -54,27 +48,16 @@ const addLog = (msg: string) => {
   logs.value.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`)
 }
 
-const hasPermission = false
-
 const handleDelete = () => {
-  if (!hasPermission) { addLog('click 拦截 ❌'); return }
   addLog('删除 ✅')
 }
 
-const handleDeleteById = (id: number) => {
-  if (!hasPermission) { addLog('click 拦截 ❌'); return }
-  addLog(`删除订单 #${id} ✅`)
+const handleBatchDelete = () => {
+  addLog('批量删除 ✅')
 }
 
-const handleChange = (name: string, e: Event) => {
-  if (!hasPermission) { addLog('change 拦截 ❌'); return }
-  addLog(`${name} 选中: ${(e.target as HTMLSelectElement).value} ✅`)
-}
-
-const handleContextMenu = (e: MouseEvent) => {
-  e.preventDefault()
-  if (!hasPermission) { addLog('右键菜单拦截 ❌'); return }
-  addLog('右键菜单已打开 ✅')
+const handleDeleteById = (id: number, extra?: string) => {
+  addLog(`删除订单 #${id} ${extra ?? ''}✅`)
 }
 </script>
 
@@ -90,7 +73,7 @@ h1 { font-size: 22px; margin-bottom: 8px; }
 .desc { color: #888; font-size: 13px; margin-bottom: 16px; }
 h3 { margin-top: 24px; margin-bottom: 10px; font-size: 15px; color: #555; }
 
-.el-button, button, select { margin-right: 10px; margin-bottom: 10px; }
+.el-button, button { margin-right: 10px; margin-bottom: 10px; }
 
 .native-btn {
   padding: 8px 16px;
@@ -101,24 +84,6 @@ h3 { margin-top: 24px; margin-bottom: 10px; font-size: 15px; color: #555; }
   font-size: 14px;
 }
 .native-btn:hover { border-color: #409eff; color: #409eff; }
-
-.native-select {
-  padding: 8px 12px;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
-  font-size: 14px;
-  background: #fff;
-}
-
-.context-box {
-  display: inline-block;
-  padding: 20px 40px;
-  border: 2px dashed #e6a23c;
-  border-radius: 8px;
-  color: #e6a23c;
-  font-size: 14px;
-  user-select: none;
-}
 
 .log-panel {
   background: #f5f7fa;
