@@ -1,6 +1,6 @@
 # vue-intercept-plugin
 
-[中文](README_ZH.md) | [English](README.md)
+中文 | [English](README.md)
 
 一个轻量级的 Vue 插件，提供 `v-intercept` 自定义指令，用于对 DOM 事件添加拦截。默认拦截 click，可通过指令参数指定任意事件类型。
 
