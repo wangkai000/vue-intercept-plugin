@@ -1,0 +1,19 @@
+{
+  "name": "vue2-example",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "vue": "^2.7.0",
+    "element-ui": "^2.15.0",
+    "vue-intercept-plugin": "file:../.."
+  },
+  "devDependencies": {
+    "vite-plugin-vue2": "^2.0.0",
+    "vite": "^5.0.0"
+  }
+}

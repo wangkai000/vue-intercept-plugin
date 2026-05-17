@@ -1,0 +1,41 @@
+{
+  "name": "vue-intercept-plugin",
+  "version": "1.0.0",
+  "description": "v-intercept 自定义指令，纯点击拦截，兼容 Vue 2 & Vue 3。",
+  "main": "dist/vue-intercept-plugin.cjs.js",
+  "module": "dist/vue-intercept-plugin.esm.js",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rollup -c rollup.config.mjs",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "vue",
+    "vue2",
+    "vue3",
+    "intercept",
+    "directive",
+    "plugin"
+  ],
+  "sideEffects": false,
+  "homepage": "https://github.com/wangkai000/vue-intercept-plugin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wangkai000/vue-intercept-plugin.git"
+  },
+  "author": "wangkai000",
+  "license": "MIT",
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^25.0.0",
+    "@rollup/plugin-node-resolve": "^15.0.0",
+    "@rollup/plugin-typescript": "^11.0.0",
+    "jsdom": "^29.1.1",
+    "rollup": "^4.0.0",
+    "tslib": "^2.6.0",
+    "typescript": "^5.3.0",
+    "vitest": "^4.1.6"
+  }
+}

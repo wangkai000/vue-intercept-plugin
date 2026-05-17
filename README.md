@@ -1,6 +1,6 @@
 # vue-intercept-plugin
 
-[**中文**](README_ZH.md) | English
+[中文](README_ZH.md) | [English](README.md)
 
 A lightweight Vue plugin providing the `v-intercept` custom directive for intercepting DOM events. Defaults to click, with support for any event type via directive arguments.
 
