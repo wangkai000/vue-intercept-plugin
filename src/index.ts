@@ -1,5 +1,3 @@
-import type { App } from 'vue'
-
 /**
  * 用 WeakMap 存储元素 → 事件类型 → 监听函数的映射
  * 避免在 DOM 元素上挂载自定义属性（el._intcpt_xxx）
@@ -30,7 +28,6 @@ function setHandler(el: HTMLElement, eventType: string, handler: EventListener) 
  */
 function deleteHandler(el: HTMLElement, eventType: string) {
   handlerMap.get(el)?.delete(eventType)
-  // 如果该元素没有其他事件监听了，清理整个 Map
   if (handlerMap.get(el)?.size === 0) {
     handlerMap.delete(el)
   }
@@ -66,7 +63,6 @@ function resolveHandler(value: unknown): EventListener | null {
  * 在元素上绑定事件
  */
 function bindHandler(el: HTMLElement, eventType: string, handler: EventListener) {
-  // 清除旧监听
   const oldHandler = getHandler(el, eventType)
   if (oldHandler) {
     el.removeEventListener(eventType, oldHandler)
@@ -100,7 +96,7 @@ interface DirectiveBinding {
  * 开发者在使用时，在函数内部自行判断权限并决定是否放行。
  */
 const VueInterceptPlugin = {
-  install(app: App | any) {
+  install(app: any) {
     // SSR 安全：非浏览器环境直接跳过
     if (typeof window === 'undefined') {
       return
@@ -129,5 +125,4 @@ const VueInterceptPlugin = {
 }
 
 export default VueInterceptPlugin
-// 导出内部函数供测试
 export { resolveHandler, bindHandler, unbindHandler }
